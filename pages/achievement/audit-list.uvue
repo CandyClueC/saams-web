@@ -1,0 +1,157 @@
+<template>
+	<view class="container">
+		<view class="tab-bar">
+			<view class="tab-item" :class="{active: currentStatus === 0}" @click="switchTab(0)">待审核</view>
+			<view class="tab-item" :class="{active: currentStatus === 1}" @click="switchTab(1)">已通过</view>
+			<view class="tab-item" :class="{active: currentStatus === 2}" @click="switchTab(2)">已驳回</view>
+		</view>
+
+		<view class="list-container" v-if="list.length > 0">
+			<view class="audit-card" v-for="item in list" :key="item.id">
+				<view class="card-header">
+					<view class="student-info">
+						<text class="name">{{ item.realName }}</text>
+						<text class="sub">{{ item.studentId }}</text>
+					</view>
+					<text class="time">{{ formatTime(item.createTime) }}</text>
+				</view>
+				
+				<view class="card-body">
+					<view class="title-row">
+						<text class="type-tag">{{ formatType(item.type) }}</text>
+						<text class="title">{{ item.title }}</text>
+					</view>
+					
+					<view class="link-activity" v-if="item.activityTitle">
+						🔗 关联活动：{{ item.activityTitle }}
+					</view>
+
+					<text class="desc" v-if="item.description">{{ item.description }}</text>
+					
+					<view class="proof-box" @click="previewImage(item.materialUrl)">
+						<image :src="getFullUrl(item.materialUrl)" mode="aspectFill" class="proof-img"></image>
+						<text class="zoom-tip">🔍 点击查看证明</text>
+					</view>
+				</view>
+
+				<view class="card-footer" v-if="item.auditStatus === 0">
+					<button class="btn reject" @click="handleReject(item)">驳回</button>
+					<button class="btn pass" @click="handlePass(item.id)">通过</button>
+				</view>
+				<view class="card-footer result" v-else>
+					<text :class="item.auditStatus === 1 ? 'pass-text' : 'reject-text'">
+						审核意见: {{ item.auditRemark || (item.auditStatus === 1 ? '符合要求，予以通过' : '未填写原因') }}
+					</text>
+				</view>
+			</view>
+		</view>
+
+		<view class="empty-state" v-else>暂无相关记录</view>
+	</view>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { request } from '@/utils/request.js'
+
+const BASE_URL = 'http://127.0.0.1:8080'
+const list = ref([])
+const currentStatus = ref(0) // 0-待审核, 1-已通过, 2-已驳回
+
+onShow(() => { fetchList() })
+
+const switchTab = (status) => {
+	currentStatus.value = status
+	fetchList()
+}
+
+const fetchList = () => {
+	request({
+		url: '/achievement/audit-list',
+		method: 'GET',
+		data: { current: 1, size: 50, auditStatus: currentStatus.value }
+	}).then(res => {
+		list.value = res.data.records
+	})
+}
+
+const getFullUrl = (url) => url ? (url.startsWith('http') ? url : BASE_URL + url) : ''
+const previewImage = (url) => { uni.previewImage({ urls: [getFullUrl(url)] }) }
+
+// 通过审核
+const handlePass = (id) => {
+	uni.showModal({
+		title: '确认通过',
+		content: '确定通过该学生的成果申报吗？',
+		success: (res) => {
+			if (res.confirm) submitAudit(id, 1, '材料真实，予以通过')
+		}
+	})
+}
+
+// 驳回审核 (弹窗让教师输入理由)
+const handleReject = (item) => {
+	uni.showModal({
+		title: '驳回申报',
+		content: '',
+		editable: true,
+		placeholderText: '请输入驳回原因(必填)',
+		success: (res) => {
+			if (res.confirm) {
+				if (!res.content) return uni.showToast({ title: '驳回原因不能为空', icon: 'none' })
+				submitAudit(item.id, 2, res.content)
+			}
+		}
+	})
+}
+
+// 提交审核结果
+const submitAudit = (id, status, remark) => {
+	request({
+		url: `/achievement/audit?id=${id}&status=${status}&remark=${remark}`,
+		method: 'POST'
+	}).then(() => {
+		uni.showToast({ title: '审核完成' })
+		fetchList() // 刷新列表
+	})
+}
+
+const formatType = (t) => ['','论文','竞赛','专利','其他'][t] || '成果'
+const formatTime = (time) => time ? time.replace('T', ' ').substring(0, 16) : ''
+</script>
+
+<style>
+page { background-color: #f5f6f8; padding-top: 100rpx; }
+.tab-bar { position: fixed; top: 90rpx; left: 0; right: 0; height: 270rpx; background: #fff; display: flex; z-index: 99; box-shadow: 0 2rpx 10rpx rgba(0,0,0,0.03); }
+.tab-item { flex: 1; text-align: center; line-height: 90rpx; font-size: 28rpx; color: #666; }
+.tab-item.active { color: #007AFF; font-weight: bold; border-bottom: 4rpx solid #007AFF; }
+
+.list-container { padding: 20rpx; margin-top: 270rpx;}
+.audit-card { background: #fff; border-radius: 16rpx; padding: 30rpx; margin-bottom: 24rpx; }
+.card-header { display: flex; justify-content: space-between; margin-bottom: 20rpx; }
+.student-info .name { font-size: 32rpx; font-weight: bold; margin-right: 12rpx; }
+.student-info .sub { font-size: 24rpx; color: #666; }
+.time { font-size: 22rpx; color: #999; }
+.link-activity { font-size: 24rpx; color: #007AFF; margin-bottom: 12rpx; background: #eef6ff; padding: 8rpx 16rpx; border-radius: 8rpx; display: inline-block; }
+
+.title-row { margin-bottom: 12rpx; }
+.type-tag { font-size: 20rpx; background: #eef6ff; color: #007AFF; padding: 4rpx 10rpx; border-radius: 6rpx; margin-right: 10rpx; }
+.title { font-size: 30rpx; font-weight: bold; color: #333; }
+.desc { font-size: 26rpx; color: #666; line-height: 1.5; display: block; margin-bottom: 20rpx; background: #f9f9f9; padding: 16rpx; border-radius: 8rpx; }
+
+.proof-box { position: relative; width: 200rpx; height: 140rpx; border-radius: 8rpx; overflow: hidden; border: 1rpx solid #eee; }
+.proof-img { width: 100%; height: 100%; }
+.zoom-tip { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.5); color: #fff; font-size: 18rpx; text-align: center; padding: 4rpx 0; }
+
+.card-footer { border-top: 1rpx solid #eee; margin-top: 30rpx; padding-top: 20rpx; display: flex; justify-content: flex-end; }
+.btn { width: 160rpx; height: 60rpx; line-height: 60rpx; font-size: 26rpx; margin: 0 0 0 20rpx; padding: 0; border-radius: 30rpx; }
+.btn::after { border: none; }
+.reject { background: #fff; color: #ff3b30; border: 1rpx solid #ff3b30; }
+.pass { background: #007AFF; color: #fff; }
+.result { justify-content: flex-start; }
+.pass-text { color: #4caf50; font-size: 26rpx; }
+.reject-text { color: #ff3b30; font-size: 26rpx; }
+
+.empty-state { text-align: center; padding-top: 200rpx; color: #999; font-size: 28rpx; }
+</style>

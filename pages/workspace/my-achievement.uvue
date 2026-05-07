@@ -1,0 +1,264 @@
+<template>
+	<view class="container">
+		<view class="filter-bar">
+			<view class="filter-item">
+				<text class="filter-label">状态：</text>
+				<view class="select-box">
+					<text class="select-text">{{ statusOptions.find(opt => opt.value === auditStatus)?.label || '全部' }}</text>
+					<text class="select-arrow">▼</text>
+					<view class="options" v-if="showStatusOptions">
+						<view class="option" v-for="opt in statusOptions" :key="opt.value" @click="selectStatus(opt.value)">
+							{{ opt.label }}
+						</view>
+					</view>
+				</view>
+			</view>
+			<view class="filter-item search">
+				<text class="search-icon">🔍</text>
+				<input class="search-input" v-model="keyword" placeholder="输入关键字搜索" @confirm="fetchList(true)" />
+				<button class="search-btn" @click="fetchList(true)">搜索</button>
+			</view>
+		</view>
+		<view class="list-container" v-if="list.length > 0">
+			<view class="achievement-card" v-for="item in list" :key="item.id">
+				<view class="card-header">
+					<view class="title-box">
+						<text class="type-tag">{{ formatType(item.type) }}</text>
+						<text class="title">{{ item.title }}</text>
+					</view>
+					<text class="status-tag" :class="'status-' + item.auditStatus">
+						{{ formatStatus(item.auditStatus) }}
+					</text>
+				</view>
+				
+				<view class="card-body">
+					<view class="info-row" v-if="item.activityTitle">
+						<text class="label">关联活动：</text>
+						<text class="value">{{ item.activityTitle }}</text>
+					</view>
+					<view class="info-row">
+						<text class="label">申报时间：</text>
+						<text class="value time">{{ formatTime(item.createTime) }}</text>
+					</view>
+
+					<view class="remark-box" :class="'remark-' + item.auditStatus" v-if="item.auditStatus !== 0">
+						<text class="remark-title">{{ item.auditStatus === 1 ? '审核评语' : '驳回原因' }}：</text>
+						<text class="remark-content">{{ item.auditRemark || (item.auditStatus === 1 ? '符合要求，予以通过' : '暂无说明') }}</text>
+					</view>
+				</view>
+			</view>
+			
+			<view class="loading-state">
+				<text v-if="isLoading">加载中...</text>
+				<text v-else-if="!hasMore">—— 到底啦 ——</text>
+			</view>
+		</view>
+
+		<view class="empty-state" v-else-if="!isLoading">
+			<text>您还没有申报过任何成果哦</text>
+			<button class="go-submit-btn" @click="goToSubmit">去申报</button>
+		</view>
+	</view>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { onLoad, onReachBottom, onPullDownRefresh } from '@dcloudio/uni-app'
+import { request } from '@/utils/request.js'
+
+const list = ref([])
+const current = ref(1)
+const size = ref(10)
+const hasMore = ref(true)
+const isLoading = ref(false)
+const auditStatus = ref(null)
+const keyword = ref('')
+const showStatusOptions = ref(false)
+const statusOptions = [
+	{ label: '全部', value: null },
+	{ label: '审核中', value: 0 },
+	{ label: '已通过', value: 1 },
+	{ label: '已驳回', value: 2 }
+]
+
+onLoad(() => { fetchList(true) })
+
+onPullDownRefresh(() => { fetchList(true).finally(() => uni.stopPullDownRefresh()) })
+onReachBottom(() => { if (hasMore.value && !isLoading.value) { current.value++; fetchList(false); } })
+
+const fetchList = (isReset = false) => {
+	if (isReset) { current.value = 1; hasMore.value = true; }
+	if (!hasMore.value) return Promise.resolve()
+
+	isLoading.value = true
+	
+	// 🌟 核心修复点：这里必须调用 /my 接口！后端会自动识别当前登录的学生ID，只返回他自己的数据，且不会拦截！
+	return request({
+		url: '/achievement/my',
+		method: 'GET',
+		data: { 
+			current: current.value, 
+			size: size.value,
+			auditStatus: auditStatus.value,
+			keyword: keyword.value
+		}
+	}).then(res => {
+		const newRecords = res.data.records || []
+		list.value = isReset ? newRecords : [...list.value, ...newRecords]
+		if (list.value.length >= res.data.total) hasMore.value = false
+	}).finally(() => { isLoading.value = false })
+}
+
+const goToSubmit = () => { uni.navigateTo({ url: '/pages/achievement/submit' })
+}
+
+const selectStatus = (value) => {
+	auditStatus.value = value
+	showStatusOptions.value = false
+	fetchList(true)
+}
+
+const toggleStatusOptions = () => {
+	showStatusOptions.value = !showStatusOptions.value
+}
+
+const formatType = (t) => ['','论文','竞赛','专利','其他'][t] || '成果'
+const formatStatus = (s) => ['审核中','已通过','已驳回'][s]
+const formatTime = (time) => time ? time.replace('T', ' ').substring(0, 16) : ''
+</script>
+
+<style>
+/* 保持原有样式不变 */
+page { background-color: #f5f6f8; }
+
+.filter-bar {
+	background: #fff;
+	padding: 20rpx;
+	border-bottom: 1rpx solid #f0f0f0;
+	box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.05);
+}
+
+.filter-item {
+	display: flex;
+	align-items: center;
+	margin-bottom: 16rpx;
+}
+
+.filter-item:last-child {
+	margin-bottom: 0;
+}
+
+.filter-label {
+	font-size: 28rpx;
+	color: #333;
+	margin-right: 16rpx;
+	width: 80rpx;
+}
+
+.select-box {
+	position: relative;
+	flex: 1;
+}
+
+.select-text {
+	font-size: 28rpx;
+	color: #333;
+}
+
+.select-arrow {
+	font-size: 24rpx;
+	color: #999;
+	margin-left: 8rpx;
+}
+
+.options {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	background: #fff;
+	border: 1rpx solid #e0e0e0;
+	border-radius: 8rpx;
+	box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.1);
+	z-index: 999;
+	margin-top: 8rpx;
+}
+
+.option {
+	padding: 16rpx 20rpx;
+	font-size: 28rpx;
+	color: #333;
+	border-bottom: 1rpx solid #f0f0f0;
+}
+
+.option:last-child {
+	border-bottom: none;
+}
+
+.option:active {
+	background: #f5f5f5;
+}
+
+.filter-item.search {
+	margin-top: 16rpx;
+	padding-top: 16rpx;
+	border-top: 1rpx solid #f0f0f0;
+}
+
+.search-icon {
+	font-size: 28rpx;
+	color: #999;
+	margin-right: 12rpx;
+}
+
+.search-input {
+	flex: 1;
+	height: 72rpx;
+	background: #f5f6f8;
+	border-radius: 36rpx;
+	padding: 0 30rpx;
+	font-size: 28rpx;
+}
+
+.search-btn {
+	width: 90rpx;
+	font-size: 30rpx;
+	color: #007AFF;
+	background: transparent;
+	padding: 0;
+	margin: 0;
+	text-align: right;
+}
+
+.search-btn::after {
+	border: none;
+}
+
+.list-container { padding: 30rpx; }
+.achievement-card { background: #fff; border-radius: 16rpx; padding: 30rpx; margin-bottom: 30rpx; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.03); }
+.card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20rpx; border-bottom: 1rpx solid #f0f0f0; padding-bottom: 20rpx; }
+.title-box { flex: 1; margin-right: 20rpx; display: flex; align-items: center; }
+.type-tag { font-size: 20rpx; background: #eef6ff; color: #007AFF; padding: 4rpx 10rpx; border-radius: 6rpx; margin-right: 12rpx; white-space: nowrap; }
+.title { font-size: 30rpx; font-weight: bold; color: #333; line-height: 1.4; }
+
+.status-tag { font-size: 24rpx; font-weight: bold; white-space: nowrap; }
+.status-0 { color: #ff9800; } /* 待审核橙色 */
+.status-1 { color: #4caf50; } /* 已通过绿色 */
+.status-2 { color: #ff3b30; } /* 已驳回红色 */
+
+.card-body .info-row { display: flex; font-size: 26rpx; margin-bottom: 12rpx; }
+.label { color: #999; flex-shrink: 0; }
+.value { color: #333; flex: 1; word-wrap: break-word; }
+.value.time { color: #999; }
+
+/* 审核意见框样式 */
+.remark-box { margin-top: 20rpx; padding: 16rpx; border-radius: 8rpx; font-size: 24rpx; }
+.remark-title { font-weight: bold; margin-right: 10rpx; }
+.remark-1 { background-color: #f1f8f1; color: #2e7d32; } /* 绿底绿字 */
+.remark-2 { background-color: #ffebee; color: #c62828; } /* 红底红字 */
+
+.loading-state { display: flex; justify-content: center; align-items: center; padding: 20rpx 0; color: #999; font-size: 24rpx; }
+.empty-state { text-align: center; padding-top: 260rpx; color: #999; font-size: 28rpx; }
+.go-submit-btn { margin-top: 40rpx; width: 240rpx; background-color: #007AFF; color: #fff; font-size: 28rpx; border-radius: 40rpx; }
+.go-submit-btn::after { border: none; }
+</style>

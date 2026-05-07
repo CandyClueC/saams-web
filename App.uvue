@@ -1,0 +1,92 @@
+<script setup lang="uts">
+	// #ifdef APP-ANDROID || APP-HARMONY
+	let firstBackTime = 0
+	// #endif
+
+	onLaunch(() => {
+		console.log('App Launch')
+		// 应用启动时检查登录状态
+		const token = uni.getStorageSync('token');
+		if (!token) {
+			// 未登录状态，不做处理，让用户自由浏览
+		}
+	})
+
+	onAppShow(() => {
+		console.log('App Show')
+	})
+
+	onAppHide(() => {
+		console.log('App Hide')
+	})
+
+	// 全局导航守卫
+	uni.addInterceptor('navigateTo', {
+		invoke: (options) => {
+			// 检查页面是否需要登录
+			const requiresAuth = [
+				'/pages/workspace/workspace',
+				'/pages/workspace/my-registration',
+				'/pages/workspace/my-achievement',
+				'/pages/profile/edit',
+				'/pages/admin/user-list',
+				'/pages/achievement/submit',
+				'/pages/achievement/audit-list'
+			];
+			
+			const url = options.url;
+			const isAuthRequired = requiresAuth.some(page => url.startsWith(page));
+			
+			if (isAuthRequired) {
+				const token = uni.getStorageSync('token');
+				if (!token) {
+					uni.showModal({
+						title: '需要登录',
+						content: '该功能需要登录后才能使用',
+						success: (res) => {
+							if (res.confirm) {
+								uni.navigateTo({ url: '/pages/login/login' });
+							}
+						}
+					});
+					return false; // 阻止原跳转
+				}
+			}
+			return options;
+		}
+	});
+
+	// #ifdef APP-ANDROID || APP-HARMONY
+	onLastPageBackPress(() => {
+		console.log('App LastPageBackPress')
+		if (firstBackTime == 0) {
+			uni.showToast({
+				title: '再按一次退出应用',
+				position: 'bottom',
+			})
+			firstBackTime = Date.now()
+			setTimeout(() => {
+				firstBackTime = 0
+			}, 2000)
+		} else if (Date.now() - firstBackTime < 2000) {
+			firstBackTime = Date.now()
+			uni.exit()
+		}
+	})
+
+	onExit(() => {
+		console.log('App Exit')
+	})
+	// #endif
+</script>
+
+<style>
+	/*每个页面公共css */
+	.uni-row {
+		flex-direction: row;
+	}
+
+	.uni-column {
+		flex-direction: column;
+	}
+</style>

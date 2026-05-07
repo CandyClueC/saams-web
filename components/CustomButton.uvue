@@ -1,0 +1,118 @@
+<template>
+	<button 
+		class="custom-button" 
+		:class="[type, size, { disabled }]"
+		@click="handleClick"
+		:disabled="disabled"
+	>
+		<slot></slot>
+	</button>
+</template>
+
+<script setup>
+import { defineProps, defineEmits } from 'vue'
+
+const props = defineProps({
+	type: {
+		type: String,
+		default: 'primary',
+		validator: (value) => ['primary', 'secondary', 'success', 'warning', 'danger', 'outline'].includes(value)
+	},
+	size: {
+		type: String,
+		default: 'medium',
+		validator: (value) => ['small', 'medium', 'large'].includes(value)
+	},
+	disabled: {
+		type: Boolean,
+		default: false
+	}
+})
+
+const emit = defineEmits(['click'])
+
+const handleClick = () => {
+	if (!props.disabled) {
+		emit('click')
+	}
+}
+</script>
+
+<style scoped>
+.custom-button {
+	border: none;
+	border-radius: 8rpx;
+	font-weight: 500;
+	transition: all 0.3s ease;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.custom-button:active {
+	transform: scale(0.98);
+}
+
+.custom-button::after {
+	border: none;
+}
+
+/* 类型样式 */
+.custom-button.primary {
+	background-color: #007AFF;
+	color: white;
+}
+
+.custom-button.secondary {
+	background-color: #F5F7FA;
+	color: #4A4A4A;
+	border: 1rpx solid #E5E7EB;
+}
+
+.custom-button.success {
+	background-color: #4CD964;
+	color: white;
+}
+
+.custom-button.warning {
+	background-color: #FF9500;
+	color: white;
+}
+
+.custom-button.danger {
+	background-color: #FF3B30;
+	color: white;
+}
+
+.custom-button.outline {
+	background-color: transparent;
+	color: #007AFF;
+	border: 1rpx solid #007AFF;
+}
+
+/* 尺寸样式 */
+.custom-button.small {
+	font-size: 24rpx;
+	padding: 12rpx 24rpx;
+}
+
+.custom-button.medium {
+	font-size: 28rpx;
+	padding: 16rpx 32rpx;
+}
+
+.custom-button.large {
+	font-size: 32rpx;
+	padding: 20rpx 40rpx;
+}
+
+/* 禁用状态 */
+.custom-button.disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.custom-button.disabled:active {
+	transform: none;
+}
+</style>

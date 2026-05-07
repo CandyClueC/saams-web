@@ -1,0 +1,144 @@
+<template>
+	<view class="container">
+		<view class="form-group">
+			<view class="form-item">
+				<text class="label"><text class="required">*</text>活动标题</text>
+				<input class="input" v-model="formData.title" placeholder="请输入活动名称" />
+			</view>
+
+			<view class="form-item">
+				<text class="label"><text class="required">*</text>活动类型</text>
+				<picker @change="handleTypeChange" :value="typeIndex" :range="typeArray">
+					<view class="picker-view">
+						{{ formData.activityType ? typeArray[typeIndex] : '请选择活动类型 >' }}
+					</view>
+				</picker>
+			</view>
+
+			<view class="form-item">
+				<text class="label"><text class="required">*</text>开始时间</text>
+				<input class="input" type="text" v-model="formData.startTime" placeholder="格式: 2026-04-10 14:30:00" />
+			</view>
+
+			<view class="form-item">
+				<text class="label"><text class="required">*</text>结束时间</text>
+				<input class="input" type="text" v-model="formData.endTime" placeholder="格式: 2026-04-10 16:30:00" />
+			</view>
+
+			<view class="form-item">
+				<text class="label"><text class="required">*</text>活动地点</text>
+				<input class="input" v-model="formData.location" placeholder="请输入详细地点(如: 计网楼201)" />
+			</view>
+
+			<view class="form-item">
+				<text class="label"><text class="required">*</text>报名人数上限</text>
+				<input class="input" type="number" v-model="formData.limitNum" placeholder="填0表示不限制人数" />
+			</view>
+		</view>
+
+		<button class="submit-btn" @click="submitForm" :loading="isSubmitting">
+			{{ isEdit ? '保存修改' : '立即发布' }}
+		</button>
+	</view>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { request } from '@/utils/request.js'
+
+// 表单数据
+const formData = ref({
+	id: null,
+	title: '',
+	activityType: null,
+	startTime: '',
+	endTime: '',
+	location: '',
+	limitNum: ''
+})
+
+// 页面状态
+const isEdit = ref(false)
+const isSubmitting = ref(false)
+
+// 类型选择器配置
+const typeArray = ['请选择', '学术讲座', '科研项目', '学科竞赛']
+const typeIndex = ref(0)
+
+onLoad((options) => {
+	// 如果带有 id 参数，说明是“编辑”模式，需要先查询详情回显数据
+	if (options.id) {
+		isEdit.value = true
+		uni.setNavigationBarTitle({ title: '编辑活动' })
+		fetchDetail(options.id)
+	}
+})
+
+const fetchDetail = (id) => {
+	request({
+	    url: '/activity/detail', 
+	    method: 'GET',
+	    data: { id: id } 
+	}).then(res => {
+		const data = res.data
+		formData.value = {
+			id: data.id,
+			title: data.title,
+			activityType: data.activityType,
+			// 去掉带 'T' 的时间格式，方便回显
+			startTime: data.startTime.replace('T', ' '),
+			endTime: data.endTime.replace('T', ' '),
+			location: data.location,
+			limitNum: data.limitNum
+		}
+		typeIndex.value = data.activityType
+	})
+}
+
+const handleTypeChange = (e) => {
+	typeIndex.value = e.detail.value
+	formData.value.activityType = parseInt(e.detail.value)
+}
+
+const submitForm = () => {
+	// 基础校验
+	if (!formData.value.title) return uni.showToast({ title: '标题不能为空', icon: 'none' })
+	if (!formData.value.activityType || formData.value.activityType === 0) return uni.showToast({ title: '请选择类型', icon: 'none' })
+	if (!formData.value.startTime || !formData.value.endTime) return uni.showToast({ title: '时间不能为空', icon: 'none' })
+	if (formData.value.limitNum === '') return uni.showToast({ title: '请填写人数上限', icon: 'none' })
+
+	isSubmitting.value = true
+	
+	// 判断是调用发布接口还是修改接口
+	const url = isEdit.value ? '/activity/update' : '/activity/publish'
+	const method = 'POST'
+
+	request({
+		url: url,
+		method: method,
+		data: formData.value
+	}).then(res => {
+		uni.showToast({ title: isEdit.value ? '修改成功' : '发布成功', icon: 'success' })
+		setTimeout(() => {
+			uni.navigateBack() // 发布完成后自动返回工作台
+		}, 1000)
+	}).finally(() => {
+		isSubmitting.value = false
+	})
+}
+</script>
+
+<style>
+page { background-color: #f5f6f8; }
+.container { padding: 30rpx; }
+.form-group { background-color: #ffffff; border-radius: 20rpx; padding: 10rpx 30rpx; box-shadow: 0 4rpx 20rpx rgba(0,0,0,0.03); }
+.form-item { padding: 30rpx 0; border-bottom: 1rpx solid #f0f0f0; display: flex; flex-direction: column; }
+.form-item:last-child { border-bottom: none; }
+.label { font-size: 28rpx; color: #333; margin-bottom: 20rpx; font-weight: 500; }
+.required { color: #ff3b30; margin-right: 6rpx; }
+.input { height: 70rpx; font-size: 30rpx; color: #333; width: 100%; }
+.picker-view { font-size: 30rpx; color: #007AFF; height: 70rpx; line-height: 70rpx; }
+.submit-btn { margin-top: 60rpx; background-color: #007AFF; color: white; border-radius: 50rpx; font-size: 32rpx; height: 90rpx; line-height: 90rpx; }
+.submit-btn::after { border: none; }
+</style>

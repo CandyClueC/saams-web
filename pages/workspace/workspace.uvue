@@ -1,0 +1,234 @@
+<template>
+	<view class="container">
+		<view class="header-section" v-if="user.id">
+			<view class="user-info">
+				<text class="welcome-text">欢迎您，{{ user.realName || '用户' }}</text>
+				<text class="role-text">{{ user.roleType === 1 ? '教职工' : '学生' }}</text>
+			</view>
+		</view>
+		
+		<view class="admin-section" v-if="user.roleType === 1">
+			<view class="section-header">
+				<text class="title">活动与成果管理</text>
+				<text class="sub-title">教职工专区</text>
+			</view>
+			
+			<view class="grid-menu">
+				<view class="menu-item" @click="goToEdit()">
+					<view class="icon-box primary">
+						<text class="icon">➕</text>
+					</view>
+					<text class="menu-text">发布新活动</text>
+				</view>
+				<view class="menu-item" @click="goToManageActivities">
+					<view class="icon-box secondary">
+						<text class="icon">📋</text>
+					</view>
+					<text class="menu-text">管理已发布</text>
+				</view>
+				<view class="menu-item" @click="goToAuditList">
+					<view class="icon-box success">
+						<text class="icon">🔍</text>
+					</view>
+					<text class="menu-text">成果审核</text>
+				</view>
+			</view>
+			
+			
+		</view>
+
+		<view class="student-section" v-if="user.roleType === 0">
+			<view class="section-header">
+				<text class="title">我的参与与成果</text>
+				<text class="sub-title">学生专区</text>
+			</view>
+			
+			<view class="grid-menu">
+				<view class="menu-item" @click="goToMyRegistration">
+					<view class="icon-box primary">
+						<text class="icon">🔖</text>
+					</view>
+					<text class="menu-text">我的报名</text>
+				</view>
+				<view class="menu-item" @click="goToMyAchievement">
+					<view class="icon-box secondary">
+						<text class="icon">🏆</text>
+					</view>
+					<text class="menu-text">成果记录</text>
+				</view>
+				<view class="menu-item" @click="goToSubmitAchievement">
+					<view class="icon-box success">
+						<text class="icon">🎓</text>
+					</view>
+					<text class="menu-text">申报成果</text>
+				</view>
+			</view>
+		</view>
+		
+
+	</view>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { request } from '@/utils/request.js'
+
+const user = ref({})
+
+// 每次页面展示都会拉取最新个人信息
+onShow(() => {
+	fetchUser()
+})
+
+const fetchUser = () => {
+	request({ 
+		url: '/user/me', 
+		method: 'GET',
+		showLoading: true,
+		loadingText: '加载用户信息...'
+	}).then(res => {
+		user.value = res.data
+	}).catch(err => {
+		console.error('获取用户信息失败:', err);
+	})
+}
+
+// ---------------- 教师相关操作 ----------------
+
+const goToEdit = (id) => {
+	const url = id ? `/pages/activity/edit?id=${id}` : '/pages/activity/edit'
+	uni.navigateTo({ url })
+}
+
+const goToList = (id) => { uni.navigateTo({ url: `/pages/activity/student-list?id=${id}` }) }
+const goToAuditList = () => { uni.navigateTo({ url: '/pages/achievement/audit-list' }) }
+
+// 跳转到管理已发布活动页面
+const goToManageActivities = () => { uni.navigateTo({ url: '/pages/workspace/manage-activities/index' }) }
+
+// 跳往该特定活动的成果审核列表
+const goToActivityAchievements = (id) => {
+    uni.navigateTo({ url: `/pages/achievement/audit-list?activityId=${id}` })
+}
+
+// ---------------- 学生相关操作 ----------------
+
+const goToMyRegistration = () => { uni.navigateTo({ url: '/pages/workspace/my-registration' }) }
+const goToMyAchievement = () => { uni.navigateTo({ url: '/pages/workspace/my-achievement' }) }
+const goToSubmitAchievement = () => { uni.navigateTo({ url: '/pages/achievement/submit' }) }
+const goToLogin = () => { uni.navigateTo({ url: '/pages/login/login' }) }
+
+// 格式化函数
+const formatStatus = (s) => ['未开始','进行中','已结束'][s]
+const formatTime = (time) => time ? time.replace('T', ' ').substring(0, 16) : ''
+
+</script>
+
+<style>
+page { background-color: #F5F7FA; }
+.container { padding-bottom: 40rpx; }
+
+.header-section {
+	background: linear-gradient(135deg, #007AFF 0%, #0056B3 100%);
+	padding: 40rpx 32rpx;
+	color: white;
+	border-bottom-left-radius: 32rpx;
+	border-bottom-right-radius: 32rpx;
+	margin-bottom: 32rpx;
+}
+
+.user-info {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.welcome-text {
+	font-size: 36rpx;
+	font-weight: 600;
+}
+
+.role-text {
+	font-size: 24rpx;
+	opacity: 0.9;
+	background: rgba(255,255,255,0.2);
+	padding: 4rpx 16rpx;
+	border-radius: 16rpx;
+}
+
+.section-header {
+	padding: 0 32rpx 24rpx;
+}
+
+.section-header .title {
+	font-size: 36rpx;
+	font-weight: 600;
+	color: #1A1A1A;
+	margin-bottom: 8rpx;
+}
+
+.section-header .sub-title {
+	font-size: 24rpx;
+	color: #999999;
+}
+
+.grid-menu {
+	display: flex;
+	flex-wrap: wrap;
+	padding: 0 24rpx;
+	margin-bottom: 32rpx;
+}
+
+.menu-item {
+	width: 30%;
+	margin: 1.66%;
+	background: #FFFFFF;
+	border-radius: 16rpx;
+	padding: 32rpx 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06);
+	transition: all 0.3s ease;
+}
+
+.menu-item:active {
+	transform: translateY(2rpx);
+	box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.04);
+}
+
+.icon-box {
+	width: 80rpx;
+	height: 80rpx;
+	border-radius: 20rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin-bottom: 16rpx;
+}
+
+.icon-box.primary {
+	background: #EEF6FF;
+}
+
+.icon-box.secondary {
+	background: #E8F5E8;
+}
+
+.icon-box.success {
+	background: #FFF3CD;
+}
+
+.icon {
+	font-size: 40rpx;
+}
+
+.menu-text {
+	font-size: 24rpx;
+	color: #4A4A4A;
+	font-weight: 500;
+}
+
+
+</style>

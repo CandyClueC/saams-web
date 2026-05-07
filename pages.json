@@ -1,0 +1,136 @@
+{
+	"pages": [
+		{
+			"path": "pages/index/index",
+			"style": {
+				"navigationBarTitleText": "活动大厅",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/workspace/workspace",
+			"style": {
+				"navigationBarTitleText": "工作台"
+			}
+		},
+		{
+			"path": "pages/mine/mine",
+			"style": {
+				"navigationBarTitleText": "个人中心",
+				"navigationBarBackgroundColor": "#007AFF",
+				"navigationBarTextStyle": "white"
+			}
+		},
+		{
+			"path": "pages/login/login",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "登录"
+			}
+		},
+		{
+			"path": "pages/login/register",
+			"style": {
+				"navigationBarTitleText": "用户注册"
+			}
+		},
+		{
+			"path": "pages/profile/edit",
+			"style": {
+				"navigationBarTitleText": "修改个人信息"
+			}
+		},
+		{
+			"path": "pages/admin/user-list",
+			"style": {
+				"navigationBarTitleText": "师生名册查询",
+				"enablePullDownRefresh": true,
+				"backgroundColor": "#f5f6f8"
+			}
+		},
+		{
+			"path": "pages/activity/detail",
+			"style": {
+				"navigationBarTitleText": "活动详情"
+			}
+		},
+		{
+		    "path": "pages/activity/edit",
+		    "style": {
+		        "navigationBarTitleText": "发布/编辑活动"
+		    }
+		},
+		{
+			"path": "pages/workspace/my-registration",
+			"style": {
+				"navigationBarTitleText": "我的报名",
+				"enablePullDownRefresh": true,
+				"backgroundColor": "#f5f6f8"
+			}
+		},
+		{
+			"path": "pages/activity/student-list",
+			"style": {
+				"navigationBarTitleText": "报名名单管理",
+				"enablePullDownRefresh": true,
+				"backgroundColor": "#f5f6f8"
+			}
+		},
+		{
+			"path": "pages/achievement/submit",
+			"style": { "navigationBarTitleText": "提交成果申报" }
+		},
+		{
+			"path": "pages/workspace/my-achievement",
+			"style": { "navigationBarTitleText": "我的成果记录", "enablePullDownRefresh": true, "backgroundColor": "#f5f6f8" }
+		},
+		{
+			"path": "pages/achievement/audit-list",
+			"style": { "navigationBarTitleText": "成果审核中心", "enablePullDownRefresh": true, "backgroundColor": "#f5f6f8" }
+		},
+		{
+			"path": "pages/settings/settings",
+			"style": { "navigationBarTitleText": "设置" }
+		},
+		{
+			"path": "pages/workspace/manage-activities/index",
+			"style": { "navigationBarTitleText": "管理已发布活动" }
+		}
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "SAAMS",
+		"navigationBarBackgroundColor": "#F8F8F8",
+		"backgroundColor": "#F8F8F8"
+	},
+	"tabBar": {
+		"color": "#999999",
+		"selectedColor": "#007AFF",
+		"backgroundColor": "#FFFFFF",
+		"borderStyle": "black",
+		"height": "60px",
+		"fontSize": "12px",
+		"iconWidth": "24px",
+		"spacing": "4px",
+		"list": [
+			{
+				"pagePath": "pages/index/index",
+				"text": "大厅",
+				"iconPath": "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=home%20icon%20simple%20outline%20gray&image_size=square",
+				"selectedIconPath": "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=home%20icon%20simple%20outline%20blue&image_size=square"
+			},
+			{
+				"pagePath": "pages/workspace/workspace",
+				"text": "工作台",
+				"iconPath": "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=workspace%20icon%20simple%20outline%20gray&image_size=square",
+				"selectedIconPath": "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=workspace%20icon%20simple%20outline%20blue&image_size=square"
+			},
+			{
+				"pagePath": "pages/mine/mine",
+				"text": "我的",
+				"iconPath": "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=user%20icon%20simple%20outline%20gray&image_size=square",
+				"selectedIconPath": "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=user%20icon%20simple%20outline%20blue&image_size=square"
+			}
+		]
+	}
+}

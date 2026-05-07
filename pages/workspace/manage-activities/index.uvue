@@ -1,0 +1,377 @@
+<template>
+	<view class="container">
+		<view class="header">
+			<text class="title">管理已发布活动</text>
+			<text class="subtitle">您发布的所有活动</text>
+		</view>
+
+		<view class="activity-list">
+			<view 
+				v-for="item in activities" 
+				:key="item.id"
+				class="activity-item"
+			>
+				<view class="item-content">
+					<view class="item-header">
+						<text class="item-title">{{ item.title }}</text>
+						<view class="status-badge" :class="'status-' + item.status">{{ formatStatus(item.status) }}</view>
+					</view>
+					<view class="item-info">
+						<view class="info-row">
+							<text class="info-icon">🕒</text>
+							<text class="info-text">{{ formatTime(item.startTime) }}</text>
+						</view>
+						<view class="info-row">
+							<text class="info-icon">📍</text>
+							<text class="info-text">{{ item.location }}</text>
+						</view>
+						<view class="info-row">
+							<text class="info-icon">👥</text>
+							<text class="info-text">已报名 {{ item.currentNum }}/{{ item.limitNum === 0 ? '不限' : item.limitNum }}</text>
+						</view>
+					</view>
+				</view>
+				<view class="item-actions">
+					<button class="action-btn edit" @click="goToEdit(item.id)">
+						<text class="btn-icon">✏️</text>
+						<text class="btn-text">编辑</text>
+					</button>
+					<button class="action-btn list" @click="goToList(item.id)">
+						<text class="btn-icon">📋</text>
+						<text class="btn-text">名单</text>
+					</button>
+					<button class="action-btn achievement" @click="goToActivityAchievements(item.id)">
+						<text class="btn-icon">🏆</text>
+						<text class="btn-text">成果</text>
+					</button>
+					<button 
+						class="action-btn end" 
+						v-if="item.status !== 2" 
+						@click="handleEnd(item.id)"
+					>
+						<text class="btn-icon">🔚</text>
+						<text class="btn-text">结束</text>
+					</button>
+					<button class="action-btn delete" @click="handleDelete(item.id)">
+						<text class="btn-icon">🗑️</text>
+						<text class="btn-text">删除</text>
+					</button>
+				</view>
+			</view>
+		</view>
+
+		<view class="empty" v-if="activities.length === 0 && !loading">
+			<text class="empty-icon">📅</text>
+			<text class="empty-text">暂无已发布活动</text>
+			<text class="empty-subtext">点击工作台的"发布新活动"开始创建</text>
+		</view>
+	</view>
+</template>
+
+<script setup>
+import { onLoad, onReachBottom, onPullDownRefresh } from '@dcloudio/uni-app'
+import { request } from '@/utils/request.js'
+
+const activities = ref([])
+const loading = ref(false)
+
+onLoad(() => {
+	fetchActivities()
+})
+
+const fetchActivities = () => {
+	loading.value = true
+	request({
+		url: '/activity/my',
+		method: 'GET',
+		data: { current: 1, size: 50 },
+		showLoading: true,
+		loadingText: '加载活动列表...'
+	}).then(res => {
+		activities.value = res.data.records
+	}).catch(err => {
+		console.error('获取活动列表失败:', err)
+	}).finally(() => {
+		loading.value = false
+	})
+}
+
+const goToEdit = (id) => {
+	uni.navigateTo({ url: `/pages/activity/edit?id=${id}` })
+}
+
+const goToList = (id) => {
+	uni.navigateTo({ url: `/pages/activity/student-list?id=${id}` })
+}
+
+const goToActivityAchievements = (id) => {
+	uni.navigateTo({ url: `/pages/achievement/audit-list?activityId=${id}` })
+}
+
+const handleEnd = (id) => {
+	uni.showModal({
+		title: '结束确认',
+		content: '提前结束活动后，学生将无法再进行报名，确定结束吗？',
+		confirmText: '确定结束',
+		cancelText: '取消',
+		success: (res) => {
+			if (res.confirm) {
+				request({
+					url: `/activity/end?id=${id}`,
+					method: 'POST',
+					showLoading: true,
+					loadingText: '处理中...'
+				}).then(() => {
+					uni.showToast({ 
+						title: '活动已结束',
+						icon: 'success',
+						duration: 1500
+					})
+					fetchActivities()
+				}).catch(err => {
+					console.error('结束活动失败:', err)
+				})
+			}
+		}
+	})
+}
+
+const handleDelete = (id) => {
+	uni.showModal({
+		title: '删除确认',
+		content: '确定要删除此活动吗？删除后不可恢复。',
+		confirmText: '确定删除',
+		cancelText: '取消',
+		success: (res) => {
+			if (res.confirm) {
+				request({
+					url: `/activity/delete?id=${id}`,
+					method: 'POST',
+					showLoading: true,
+					loadingText: '删除中...'
+				}).then(() => {
+					uni.showToast({ 
+						title: '删除成功', 
+						icon: 'success',
+						duration: 1500
+					})
+					fetchActivities()
+				}).catch(err => {
+					console.error('删除活动失败:', err)
+				})
+			}
+		}
+	})
+}
+
+// 格式化函数
+const formatStatus = (s) => ['未开始','进行中','已结束'][s]
+const formatTime = (time) => time ? time.replace('T', ' ').substring(0, 16) : ''
+</script>
+
+<style>
+page { background-color: #F5F7FA; }
+
+.container {
+	padding-bottom: 40rpx;
+}
+
+.header {
+	padding: 32rpx;
+	background: linear-gradient(135deg, #007AFF 0%, #0056B3 100%);
+	color: white;
+	border-bottom-left-radius: 32rpx;
+	border-bottom-right-radius: 32rpx;
+	margin-bottom: 32rpx;
+}
+
+.title {
+	font-size: 36rpx;
+	font-weight: 600;
+	margin-bottom: 8rpx;
+}
+
+.subtitle {
+	font-size: 24rpx;
+	opacity: 0.9;
+}
+
+.activity-list {
+	padding: 0 24rpx;
+}
+
+.activity-item {
+	background: #FFFFFF;
+	border-radius: 16rpx;
+	padding: 24rpx;
+	margin-bottom: 24rpx;
+	box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06);
+	transition: all 0.3s ease;
+}
+
+.activity-item:active {
+	transform: translateY(2rpx);
+	box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.04);
+}
+
+.item-content {
+	margin-bottom: 24rpx;
+}
+
+.item-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	margin-bottom: 16rpx;
+}
+
+.item-title {
+	font-size: 32rpx;
+	font-weight: 600;
+	color: #1A1A1A;
+	flex: 1;
+	margin-right: 16rpx;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+}
+
+.status-badge {
+	font-size: 20rpx;
+	padding: 4rpx 12rpx;
+	border-radius: 8rpx;
+	font-weight: 500;
+}
+
+.status-0 {
+	background: #E8F5E8;
+	color: #4CD964;
+}
+
+.status-1 {
+	background: #EEF6FF;
+	color: #007AFF;
+}
+
+.status-2 {
+	background: #F5F5F5;
+	color: #999999;
+}
+
+.item-info {
+	margin-top: 16rpx;
+}
+
+.info-row {
+	display: flex;
+	align-items: center;
+	font-size: 24rpx;
+	color: #4A4A4A;
+	margin-bottom: 12rpx;
+}
+
+.info-icon {
+	margin-right: 12rpx;
+	font-size: 28rpx;
+}
+
+.info-text {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.item-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12rpx;
+	padding-top: 20rpx;
+	border-top: 1rpx solid #F0F2F5;
+}
+
+.action-btn {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 16rpx 20rpx;
+	border-radius: 12rpx;
+	border: 1rpx solid;
+	background: transparent;
+	font-size: 20rpx;
+	transition: all 0.3s ease;
+	flex: 1;
+	min-width: 120rpx;
+}
+
+.action-btn:active {
+	transform: scale(0.95);
+}
+
+.action-btn.edit {
+	color: #007AFF;
+	border-color: #007AFF;
+}
+
+.action-btn.list {
+	color: #4CD964;
+	border-color: #4CD964;
+}
+
+.action-btn.achievement {
+	color: #FF9500;
+	border-color: #FF9500;
+}
+
+.action-btn.end {
+	color: #5AC8FA;
+	border-color: #5AC8FA;
+}
+
+.action-btn.delete {
+	color: #FF3B30;
+	border-color: #FF3B30;
+}
+
+.btn-icon {
+	font-size: 32rpx;
+	margin-bottom: 4rpx;
+}
+
+.btn-text {
+	font-size: 20rpx;
+}
+
+.action-btn::after {
+	border: none;
+}
+
+.empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 120rpx 0;
+	color: #999999;
+}
+
+.empty-icon {
+	font-size: 80rpx;
+	margin-bottom: 24rpx;
+}
+
+.empty-text {
+	font-size: 32rpx;
+	margin-bottom: 12rpx;
+}
+
+.empty-subtext {
+	font-size: 28rpx;
+	opacity: 0.8;
+	text-align: center;
+	padding: 0 40rpx;
+}
+</style>

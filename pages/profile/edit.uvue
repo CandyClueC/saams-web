@@ -1,0 +1,340 @@
+<template>
+	<view class="container">
+		<!-- 顶部装饰 -->
+		<view class="decoration"></view>
+		
+		<view class="form-card">
+			<view class="card-header">
+				<text class="card-title">修改个人信息</text>
+				<text class="card-desc">完善资料让活动体验更顺畅</text>
+			</view>
+
+			<view class="form-list">
+				<view class="form-item">
+					<text class="label">真实姓名 <text class="required">*</text></text>
+					<input class="input" v-model="formData.realName" placeholder="请输入您的真实姓名" placeholder-class="placeholder" />
+				</view>
+
+				<view class="form-item">
+					<text class="label">身份角色</text>
+					<view class="role-selector">
+						<view 
+							class="role-item" 
+							:class="{ active: formData.roleType === 0 }"
+							@click="selectRole(0)"
+						>
+							<text class="role-icon">🎓</text>
+							<text class="role-text">学生</text>
+						</view>
+						<view 
+							class="role-item" 
+							:class="{ active: formData.roleType === 1 }"
+							@click="selectRole(1)"
+						>
+							<text class="role-icon">📚</text>
+							<text class="role-text">教师</text>
+						</view>
+						<view 
+							class="role-item" 
+							:class="{ active: formData.roleType === 2 }"
+							@click="selectRole(2)"
+							v-if="isAdmin"
+						>
+							<text class="role-icon">⚡</text>
+							<text class="role-text">管理员</text>
+						</view>
+					</view>
+				</view>
+
+				<view class="form-item">
+					<text class="label">{{ getLabelText() }} <text class="required">*</text></text>
+					<input 
+						class="input" 
+						type="text" 
+						v-model="formData.studentId" 
+						:placeholder="getPlaceholder()" 
+						placeholder-class="placeholder" 
+					/>
+				</view>
+
+				<view class="form-item">
+					<text class="label">所属学院 <text class="required">*</text></text>
+					<input class="input" v-model="formData.college" placeholder="例如：信息工程学院" placeholder-class="placeholder" />
+				</view>
+
+				<view class="form-item">
+					<text class="label">所属专业</text>
+					<input class="input" v-model="formData.major" placeholder="例如：计算机科学与技术（选填）" placeholder-class="placeholder" />
+				</view>
+
+				<view class="form-item last">
+					<text class="label">班级名称</text>
+					<input class="input" v-model="formData.className" placeholder="例如：计科2001班（选填）" placeholder-class="placeholder" />
+				</view>
+			</view>
+		</view>
+
+		<!-- 保存按钮 -->
+		<view class="btn-wrapper">
+			<button class="save-btn" @click="submitForm" :loading="isSubmitting" :disabled="isSubmitting">
+				{{ isSubmitting ? '保存中...' : '保存修改' }}
+			</button>
+		</view>
+	</view>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { request } from '@/utils/request.js'
+
+const formData = ref({
+	realName: '',
+	studentId: '',
+	roleType: 0,
+	college: '',
+	major: '',
+	className: ''
+})
+
+const isSubmitting = ref(false)
+const isAdmin = ref(false)
+
+onLoad(() => {
+	fetchMyInfo()
+})
+
+const fetchMyInfo = () => {
+	request({
+		url: '/user/me',
+		method: 'GET'
+	}).then(res => {
+		if (res.data) {
+			formData.value = {
+				realName: res.data.realName || '',
+				studentId: res.data.studentId || '',
+				roleType: res.data.roleType !== undefined ? res.data.roleType : 0,
+				college: res.data.college || '',
+				major: res.data.major || '',
+				className: res.data.className || ''
+			}
+			isAdmin.value = res.data.roleType === 2
+		}
+	}).catch(err => {
+		console.error('获取信息失败', err)
+	})
+}
+
+const selectRole = (role) => {
+	formData.value.roleType = role
+}
+
+const getLabelText = () => {
+	if (formData.value.roleType === 0) return '学号'
+	if (formData.value.roleType === 1) return '教职工号'
+	return '工号'
+}
+
+const getPlaceholder = () => {
+	if (formData.value.roleType === 0) return '请输入您的学号'
+	if (formData.value.roleType === 1) return '请输入您的工号'
+	return '请输入您的工号'
+}
+
+const submitForm = () => {
+	if (!formData.value.realName.trim()) {
+		return uni.showToast({ title: '请输入真实姓名', icon: 'none' })
+	}
+	if (!formData.value.studentId.trim()) {
+		return uni.showToast({ title: '请输入学号/工号', icon: 'none' })
+	}
+	if (!formData.value.college.trim()) {
+		return uni.showToast({ title: '请输入所属学院', icon: 'none' })
+	}
+
+	isSubmitting.value = true
+	request({
+		url: '/user/update',
+		method: 'POST',
+		data: formData.value
+	}).then(res => {
+		uni.showToast({ title: '保存成功', icon: 'success' })
+		setTimeout(() => {
+			uni.navigateBack()
+		}, 1000)
+	}).catch(err => {
+		uni.showToast({ title: err || '保存失败', icon: 'none' })
+	}).finally(() => {
+		isSubmitting.value = false
+	})
+}
+</script>
+
+<style>
+page { 
+	background-color: #F5F7FA; 
+}
+
+.container {
+	padding: 24rpx 32rpx;
+	min-height: 100vh;
+	position: relative;
+}
+
+/* 顶部装饰 */
+.decoration {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 260rpx;
+	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	z-index: 0;
+}
+
+/* 表单卡片 */
+.form-card {
+	position: relative;
+	z-index: 1;
+	background: #FFFFFF;
+	border-radius: 32rpx;
+	padding: 48rpx 40rpx;
+	box-shadow: 0 12rpx 40rpx rgba(0, 0, 0, 0.08);
+	margin-bottom: 40rpx;
+}
+
+.card-header {
+	margin-bottom: 48rpx;
+}
+
+.card-title {
+	display: block;
+	font-size: 44rpx;
+	font-weight: 700;
+	color: #1D2129;
+	margin-bottom: 12rpx;
+}
+
+.card-desc {
+	display: block;
+	font-size: 26rpx;
+	color: #86909C;
+}
+
+.form-list {
+	display: flex;
+	flex-direction: column;
+	gap: 40rpx;
+}
+
+.form-item {
+	display: flex;
+	flex-direction: column;
+}
+
+.form-item.last {
+	margin-bottom: 0;
+}
+
+.label {
+	font-size: 28rpx;
+	color: #4E5969;
+	font-weight: 500;
+	margin-bottom: 16rpx;
+}
+
+.required {
+	color: #F53F3F;
+	margin-left: 4rpx;
+}
+
+.input {
+	height: 88rpx;
+	background: #F7F8FA;
+	border-radius: 16rpx;
+	padding: 0 24rpx;
+	font-size: 30rpx;
+	color: #1D2129;
+	transition: all 0.2s ease;
+}
+
+.input:focus {
+	background: #F0F2F5;
+}
+
+.placeholder {
+	color: #C9CDD4;
+}
+
+/* 角色选择器 */
+.role-selector {
+	display: flex;
+	gap: 20rpx;
+}
+
+.role-item {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 32rpx 20rpx;
+	background: #F7F8FA;
+	border-radius: 20rpx;
+	border: 3rpx solid transparent;
+	transition: all 0.2s ease;
+}
+
+.role-item.active {
+	background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+	border-color: #667eea;
+}
+
+.role-icon {
+	font-size: 52rpx;
+	margin-bottom: 12rpx;
+}
+
+.role-text {
+	font-size: 26rpx;
+	color: #4E5969;
+	font-weight: 500;
+}
+
+.role-item.active .role-text {
+	color: #667eea;
+	font-weight: 600;
+}
+
+/* 保存按钮 */
+.btn-wrapper {
+	position: relative;
+	z-index: 1;
+	padding: 24rpx 0;
+}
+
+.save-btn {
+	width: 100%;
+	height: 100rpx;
+	line-height: 100rpx;
+	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	color: #FFFFFF;
+	font-size: 34rpx;
+	font-weight: 600;
+	border-radius: 24rpx;
+	box-shadow: 0 12rpx 32rpx rgba(102, 126, 234, 0.35);
+	transition: all 0.3s ease;
+}
+
+.save-btn:active {
+	transform: scale(0.97);
+	box-shadow: 0 6rpx 20rpx rgba(102, 126, 234, 0.25);
+}
+
+.save-btn::after {
+	border: none;
+}
+
+.save-btn[disabled] {
+	opacity: 0.7;
+}
+</style>

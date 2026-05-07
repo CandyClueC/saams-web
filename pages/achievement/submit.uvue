@@ -1,0 +1,167 @@
+<template>
+	<view class="container">
+		<view class="form-group">
+			<view class="form-item">
+				<text class="label"><text class="required">*</text>成果标题</text>
+				<input class="input" v-model="formData.title" placeholder="如: 第十届蓝桥杯省赛一等奖" />
+			</view>
+
+			<view class="form-item">
+				<text class="label"><text class="required">*</text>成果类型</text>
+				<picker @change="handleTypeChange" :value="typeIndex" :range="typeArray">
+					<view class="picker-view">{{ formData.type ? typeArray[typeIndex] : '请选择成果类型 >' }}</view>
+				</picker>
+			</view>
+
+			<view class="form-item">
+				<text class="label">关联活动 (选填)</text>
+				<picker @change="handleActivityChange" :value="activityIndex" :range="activityTitles">
+					<view class="picker-view">{{ activityIndex === 0 ? '不关联，独立申报 >' : activityTitles[activityIndex] }}</view>
+				</picker>
+			</view>
+
+			<view class="form-item">
+				<text class="label"><text class="required">*</text>证明材料 (图片)</text>
+				<view class="upload-box">
+					<image v-if="formData.materialUrl" :src="fullImageUrl" class="preview-img" @click="previewImage"></image>
+					<view v-else class="upload-btn" @click="chooseAndUploadImage">
+						<text class="add-icon">+</text>
+						<text class="upload-text">点击上传</text>
+					</view>
+					<text v-if="formData.materialUrl" class="re-upload" @click="chooseAndUploadImage">重新上传</text>
+				</view>
+			</view>
+
+			<view class="form-item" style="border-bottom: none;">
+				<text class="label">成果描述 (选填)</text>
+				<textarea class="textarea" v-model="formData.description" placeholder="简单描述一下您的成果或获奖心得..."></textarea>
+			</view>
+		</view>
+
+		<button class="submit-btn" @click="submitForm" :loading="isSubmitting">提交申报</button>
+	</view>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { request, BASE_URL } from '@/utils/request.js'
+
+const formData = ref({ title: '', type: null, materialUrl: '', description: '', activityId: null })
+const isSubmitting = ref(false)
+
+const typeArray = ['请选择', '学术论文', '学科竞赛', '发明专利', '其他成果']
+const typeIndex = ref(0)
+
+// 🌟 新增：活动列表数据源
+const joinedActivities = ref([])
+const activityTitles = ref(['不关联，独立申报'])
+const activityIndex = ref(0)
+
+onLoad(() => {
+	// 页面加载时，顺便把该学生参加过的活动查出来
+	fetchJoinedActivities()
+})
+
+// 🌟 新增：获取参加过的活动
+const fetchJoinedActivities = () => {
+	// 直接复用之前写好的“我的报名”接口，查出前100条报名记录
+	request({
+		url: '/registration/my',
+		method: 'GET',
+		data: { current: 1, size: 100 }
+	}).then(res => {
+		joinedActivities.value = res.data.records || []
+		// 提取出活动标题，拼接到默认选项后面
+		const titles = joinedActivities.value.map(item => item.title)
+		activityTitles.value = ['不关联，独立申报', ...titles]
+	})
+}
+
+// 🌟 新增：处理活动选择事件
+const handleActivityChange = (e) => {
+	const idx = parseInt(e.detail.value)
+	activityIndex.value = idx
+	// 如果选了第一个(索引0)，表示不关联，赋 null；否则拿到对应的活动ID
+	formData.value.activityId = idx === 0 ? null : joinedActivities.value[idx - 1].activityId
+}
+
+const handleTypeChange = (e) => {
+	typeIndex.value = parseInt(e.detail.value)
+	formData.value.type = typeIndex.value
+}
+
+const fullImageUrl = computed(() => {
+	if (!formData.value.materialUrl) return ''
+	return formData.value.materialUrl.startsWith('http') ? formData.value.materialUrl : BASE_URL + formData.value.materialUrl
+})
+
+const chooseAndUploadImage = () => {
+	uni.chooseImage({
+		count: 1,
+		success: (chooseRes) => {
+			const tempFilePath = chooseRes.tempFilePaths[0]
+			uni.showLoading({ title: '上传中...' })
+			
+			uni.uploadFile({
+				url: BASE_URL + '/common/upload', 
+				filePath: tempFilePath,
+				name: 'file',
+				header: { 'Authorization': uni.getStorageSync('token') },
+				success: (uploadRes) => {
+					const resData = JSON.parse(uploadRes.data)
+					if (resData.code === 200) {
+						formData.value.materialUrl = resData.data
+						uni.showToast({ title: '上传成功', icon: 'success' })
+					} else {
+						uni.showToast({ title: resData.msg || '上传失败', icon: 'none' })
+					}
+				},
+				fail: () => { uni.showToast({ title: '网络请求失败', icon: 'none' }) },
+				complete: () => { uni.hideLoading() }
+			})
+		}
+	})
+}
+
+const previewImage = () => { uni.previewImage({ urls: [fullImageUrl.value] }) }
+
+const submitForm = () => {
+	if (!formData.value.title) return uni.showToast({ title: '标题不能为空', icon: 'none' })
+	if (!formData.value.type || formData.value.type === 0) return uni.showToast({ title: '请选择类型', icon: 'none' })
+	if (!formData.value.materialUrl) return uni.showToast({ title: '请上传证明材料', icon: 'none' })
+
+	isSubmitting.value = true
+	request({
+		url: '/achievement/submit',
+		method: 'POST',
+		data: formData.value
+	}).then(() => {
+		uni.showToast({ title: '提交成功，等待审核', icon: 'success' })
+		setTimeout(() => { uni.navigateBack() }, 1000)
+	}).finally(() => { isSubmitting.value = false })
+}
+</script>
+
+<style>
+page { background-color: #f5f6f8; }
+.container { padding: 30rpx; }
+.form-group { background-color: #ffffff; border-radius: 20rpx; padding: 10rpx 30rpx; box-shadow: 0 4rpx 20rpx rgba(0,0,0,0.03); }
+.form-item { padding: 30rpx 0; border-bottom: 1rpx solid #f0f0f0; display: flex; flex-direction: column; }
+.label { font-size: 28rpx; color: #333; margin-bottom: 20rpx; font-weight: 500; }
+.required { color: #ff3b30; margin-right: 6rpx; }
+.input { height: 70rpx; font-size: 30rpx; color: #333; width: 100%; }
+.picker-view { font-size: 30rpx; color: #007AFF; height: 70rpx; line-height: 70rpx; }
+.textarea { width: 100%; height: 160rpx; font-size: 28rpx; line-height: 1.5; color: #333; background: #f9f9f9; padding: 20rpx; box-sizing: border-box; border-radius: 12rpx; }
+
+/* 上传区域样式 */
+.upload-box { display: flex; align-items: flex-end; }
+.upload-btn { width: 180rpx; height: 180rpx; background-color: #f5f6f8; border: 2rpx dashed #d9d9d9; border-radius: 12rpx; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.add-icon { font-size: 60rpx; color: #999; margin-bottom: 10rpx; line-height: 1; }
+.upload-text { font-size: 24rpx; color: #999; }
+.preview-img { width: 180rpx; height: 180rpx; border-radius: 12rpx; border: 1rpx solid #eee; }
+.re-upload { font-size: 24rpx; color: #007AFF; margin-left: 20rpx; margin-bottom: 10rpx; }
+
+.submit-btn { margin-top: 60rpx; background-color: #007AFF; color: white; border-radius: 50rpx; font-size: 32rpx; height: 90rpx; line-height: 90rpx; }
+.submit-btn::after { border: none; }
+</style>

@@ -1,0 +1,247 @@
+<template>
+	<view class="container">
+		<view class="search-bar">
+			<view class="search-input-box">
+				<text class="search-icon">🔍</text>
+				<input 
+					class="search-input" 
+					v-model="keyword" 
+					placeholder="输入姓名或学号搜索" 
+					confirm-type="search" 
+					@confirm="handleSearch"
+				/>
+				<text class="clear-icon" v-if="keyword" @click="clearSearch">✖</text>
+			</view>
+			<button class="search-btn" @click="handleSearch">搜索</button>
+		</view>
+
+		<view class="search-placeholder"></view>
+
+		<view class="list-container" v-if="userList.length > 0">
+			<view class="user-card" v-for="(item, index) in userList" :key="item.id">
+				<view class="card-header">
+					<view class="name-box">
+						<text class="name">{{ item.realName || '未完善姓名' }}</text>
+						<text class="role-tag" :class="item.roleType === 1 ? 'teacher' : 'student'">
+							{{ item.roleType === 1 ? '教师' : '学生' }}
+						</text>
+					</view>
+					<text class="date">{{ formatDate(item.createTime) }}</text>
+				</view>
+				
+				<view class="card-body">
+					<view class="info-line">
+						<text class="label">学号/工号：</text>
+						<text class="value">{{ item.studentId || '--' }}</text>
+					</view>
+					<view class="info-line">
+						<text class="label">所属学院：</text>
+						<text class="value">{{ item.college || '--' }}</text>
+					</view>
+					<view class="info-line" v-if="item.major">
+						<text class="label">专业班级：</text>
+						<text class="value">{{ item.major }} {{ item.className || '' }}</text>
+					</view>
+				</view>
+			</view>
+		</view>
+
+		<view class="empty-state" v-else-if="!isLoading">
+			<text class="empty-text">没有找到相关用户记录</text>
+		</view>
+
+		<view class="loading-state" v-if="userList.length > 0">
+			<text v-if="isLoading">正在加载更多数据...</text>
+			<text v-else-if="!hasMore">—— 已经到底啦 ——</text>
+		</view>
+	</view>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { onLoad, onReachBottom, onPullDownRefresh } from '@dcloudio/uni-app'
+import { request } from '@/utils/request.js'
+
+// 核心状态数据
+const keyword = ref('')
+const userList = ref([])
+const current = ref(1) // 当前页码
+const size = ref(10)   // 每页条数
+const hasMore = ref(true) // 是否还有下一页
+const isLoading = ref(false) // 是否正在加载中，防止重复触发请求
+
+// 页面初始化
+onLoad(() => {
+	fetchList(true)
+})
+
+// 触底加载下一页
+onReachBottom(() => {
+	if (hasMore.value && !isLoading.value) {
+		current.value++
+		fetchList(false)
+	}
+})
+
+// 下拉刷新列表
+onPullDownRefresh(() => {
+	keyword.value = ''
+	fetchList(true).finally(() => {
+		// 数据请求完成后关闭下拉刷新的动画
+		uni.stopPullDownRefresh()
+	})
+})
+
+// 执行搜索
+const handleSearch = () => {
+	fetchList(true)
+}
+
+// 清空搜索
+const clearSearch = () => {
+	keyword.value = ''
+	fetchList(true)
+}
+
+/**
+ * 请求后端分页接口
+ * @param {boolean} isReset - 是否重置列表 (搜索或刷新时为true，触底加载为false)
+ */
+const fetchList = (isReset = false) => {
+	if (isReset) {
+		current.value = 1
+		hasMore.value = true
+		// 注意：不要在这里直接把 userList 清空，否则体验会闪烁
+	}
+	
+	if (!hasMore.value) return Promise.resolve()
+
+	isLoading.value = true
+	
+	// 注意请求路径和参数与 Spring Boot 保持严格一致
+	return request({
+		url: `/user/page?current=${current.value}&size=${size.value}&keyword=${keyword.value}`,
+		method: 'GET'
+	}).then(res => {
+		const resData = res.data
+		// MyBatis-Plus 返回的 Page 对象包含 records(数据列表) 和 total(总条数) 等字段
+		const newRecords = resData.records || []
+		
+		if (isReset) {
+			userList.value = newRecords
+		} else {
+			userList.value = [...userList.value, ...newRecords] // 拼接新数据
+		}
+		
+		// 判断是否还有下一页 (当前已有数据量 >= 总数据量)
+		if (userList.value.length >= resData.total) {
+			hasMore.value = false
+		}
+	}).catch(err => {
+		console.error('获取列表失败', err)
+	}).finally(() => {
+		isLoading.value = false
+	})
+}
+
+// 辅助工具：格式化日期字符串
+const formatDate = (dateString) => {
+	if (!dateString) return ''
+	// 将 "2026-04-02T14:30:00" 格式截取为 "2026-04-02"
+	return dateString.split('T')[0]
+}
+</script>
+
+<style>
+page { background-color: #f5f6f8; }
+/* ================== 搜索栏终极适配版 ================== */
+.search-bar { 
+	position: fixed; 
+	top: var(--window-top); 
+	left: 0; 
+	width: 100%; /* 🌟 必须强制100%宽度 */
+	box-sizing: border-box; /* 🌟 防止 padding 撑破屏幕宽度 */
+	height: 110rpx; 
+	background-color: #fff; 
+	display: flex; 
+	flex-direction: row; /* 🌟 强制绝对横向排列 */
+	align-items: center; 
+	padding: 0 30rpx; 
+	z-index: 999; /* 🌟 极大地提高层级，防止被顶部导航栏的透明层遮挡导致无法点击 */
+	box-shadow: 0 2rpx 10rpx rgba(0,0,0,0.05); 
+}
+
+/* 占位符也稍微加高一点 */
+.search-placeholder { 
+	height: 130rpx; 
+	width: 100%;
+} 
+
+.search-input-box { 
+	flex: 1; 
+	height: 72rpx; 
+	background-color: #f5f6f8; 
+	border-radius: 36rpx; 
+	display: flex; 
+	flex-direction: row; /* 🌟 强制横向排列 */
+	align-items: center; 
+	padding: 0 30rpx; 
+	margin-right: 20rpx; 
+	box-sizing: border-box;
+}
+
+.search-icon { 
+	font-size: 28rpx; 
+	color: #999; 
+	margin-right: 12rpx; 
+	display: block; 
+}
+
+.search-input { 
+	flex: 1; 
+	height: 100%; /* 🌟 让输入框占满整个灰底盒子的高度，极大提升点击易用性 */
+	line-height: 72rpx; /* 保证光标居中 */
+	font-size: 28rpx; 
+	color: #333; 
+	background: transparent; 
+}
+
+.clear-icon { 
+	padding: 10rpx; 
+	font-size: 24rpx; 
+	color: #ccc; 
+}
+
+.search-btn { 
+	width: 90rpx; /* 给按钮一个固定宽度，防止被输入框挤压 */
+	font-size: 30rpx; 
+	color: #007AFF; 
+	background: transparent; 
+	padding: 0; 
+	margin: 0; 
+	text-align: right; 
+}
+.search-btn::after { border: none; }
+/* =================================================== */
+
+/* 列表卡片样式 */
+.list-container { padding: 30rpx; }
+.user-card { background-color: #fff; border-radius: 16rpx; padding: 30rpx; margin-bottom: 30rpx; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.03); }
+.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20rpx; border-bottom: 1rpx solid #f0f0f0; padding-bottom: 20rpx; }
+.name-box { display: flex; align-items: center; }
+.name { font-size: 34rpx; font-weight: bold; color: #333; margin-right: 16rpx; }
+.role-tag { font-size: 22rpx; padding: 4rpx 12rpx; border-radius: 8rpx; color: white; }
+.role-tag.student { background-color: #ff9800; }
+.role-tag.teacher { background-color: #e91e63; }
+.date { font-size: 24rpx; color: #999; }
+
+.card-body .info-line { display: flex; margin-bottom: 12rpx; font-size: 26rpx; }
+.info-line:last-child { margin-bottom: 0; }
+.label { color: #666; width: 140rpx; flex-shrink: 0; }
+.value { color: #333; flex: 1; word-wrap: break-word;}
+
+/* 底部状态 */
+.loading-state { text-align: center; padding: 30rpx 0; font-size: 24rpx; color: #999; }
+.empty-state { text-align: center; padding-top: 200rpx; }
+.empty-text { font-size: 28rpx; color: #999; }
+</style>

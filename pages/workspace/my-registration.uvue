@@ -1,0 +1,111 @@
+<template>
+	<view class="container">
+		<view class="list-container" v-if="list.length > 0">
+			<view class="activity-card" v-for="item in list" :key="item.registrationId" @click="goToDetail(item.activityId)">
+				<view class="card-header">
+					<view class="title-box">
+						<text class="type-tag">{{ formatType(item.activityType) }}</text>
+						<text class="title">{{ item.title }}</text>
+					</view>
+					<text class="sign-tag" :class="item.signStatus === 1 ? 'signed' : 'unsigned'">
+						{{ item.signStatus === 1 ? '已签到' : '未签到' }}
+					</text>
+				</view>
+				
+				<view class="info-row">
+					<text class="label">活动时间：</text>
+					<text class="value">{{ formatTime(item.startTime) }}</text>
+				</view>
+				<view class="info-row">
+					<text class="label">当前状态：</text>
+					<text class="value" :class="'status-' + item.activityStatus">{{ formatActivityStatus(item.activityStatus) }}</text>
+				</view>
+				<view class="info-row">
+					<text class="label">报名时间：</text>
+					<text class="value time">{{ formatTime(item.createTime) }}</text>
+				</view>
+			</view>
+			
+			<view class="loading-state">
+				<text v-if="isLoading">加载中...</text>
+				<text v-else-if="!hasMore">—— 到底啦 ——</text>
+			</view>
+		</view>
+
+		<view class="empty-state" v-else-if="!isLoading">
+			<text>您还没有报名任何活动哦</text>
+		</view>
+	</view>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { onLoad, onReachBottom, onPullDownRefresh } from '@dcloudio/uni-app'
+import { request } from '@/utils/request.js'
+
+const list = ref([])
+const current = ref(1)
+const size = ref(10)
+const hasMore = ref(true)
+const isLoading = ref(false)
+
+onLoad(() => { fetchList(true) })
+
+onPullDownRefresh(() => {
+	fetchList(true).finally(() => { uni.stopPullDownRefresh() })
+})
+
+onReachBottom(() => {
+	if (hasMore.value && !isLoading.value) {
+		current.value++
+		fetchList(false)
+	}
+})
+
+const fetchList = (isReset = false) => {
+	if (isReset) { current.value = 1; hasMore.value = true; }
+	if (!hasMore.value) return Promise.resolve()
+
+	isLoading.value = true
+	return request({
+		url: '/registration/my',
+		method: 'GET',
+		data: { current: current.value, size: size.value }
+	}).then(res => {
+		const newRecords = res.data.records || []
+		list.value = isReset ? newRecords : [...list.value, ...newRecords]
+		if (list.value.length >= res.data.total) hasMore.value = false
+	}).finally(() => { isLoading.value = false })
+}
+
+const goToDetail = (id) => { uni.navigateTo({ url: `/pages/activity/detail?id=${id}` }) }
+
+const formatType = (t) => ['','讲座','科研','竞赛'][t] || '活动'
+const formatActivityStatus = (s) => ['报名中','进行中','已结束'][s]
+const formatTime = (time) => time ? time.replace('T', ' ').substring(0, 16) : ''
+</script>
+
+<style>
+page { background-color: #f5f6f8; }
+.list-container { padding: 30rpx; }
+.activity-card { background: #fff; border-radius: 16rpx; padding: 30rpx; margin-bottom: 30rpx; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.03); }
+.card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20rpx; border-bottom: 1rpx solid #f0f0f0; padding-bottom: 20rpx; }
+.title-box { flex: 1; margin-right: 20rpx; }
+.type-tag { font-size: 20rpx; background: #eef6ff; color: #007AFF; padding: 4rpx 10rpx; border-radius: 6rpx; margin-right: 10rpx; vertical-align: middle; }
+.title { font-size: 32rpx; font-weight: bold; color: #333; vertical-align: middle; line-height: 1.4; }
+
+.sign-tag { font-size: 24rpx; padding: 6rpx 16rpx; border-radius: 30rpx; white-space: nowrap; }
+.signed { background-color: #e8f5e9; color: #4caf50; }
+.unsigned { background-color: #ffebee; color: #f44336; }
+
+.info-row { display: flex; font-size: 26rpx; margin-bottom: 12rpx; }
+.label { color: #999; }
+.value { color: #333; flex: 1; }
+.value.time { color: #999; }
+.status-0 { color: #4caf50; }
+.status-1 { color: #007AFF; }
+.status-2 { color: #999; }
+
+.loading-state { display: flex; justify-content: center; align-items: center; padding: 20rpx 0; color: #999; font-size: 24rpx; }
+.empty-state { text-align: center; padding-top: 300rpx; color: #999; font-size: 28rpx; }
+</style>

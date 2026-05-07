@@ -1,0 +1,188 @@
+<template>
+	<view class="container">
+		<view class="search-bar">
+			<view class="search-input-box">
+				<text class="search-icon">🔍</text>
+				<input class="search-input" v-model="keyword" placeholder="输入姓名或学号搜索" @confirm="handleSearch" />
+			</view>
+			<button class="search-btn" @click="handleSearch">搜索</button>
+		</view>
+		<view class="search-placeholder"></view>
+
+		<view class="list-container" v-if="list.length > 0">
+			<view class="student-card" v-for="item in list" :key="item.registrationId">
+				<view class="info-area">
+					<view class="name-row">
+						<text class="name">{{ item.realName }}</text>
+						<text class="student-id">{{ item.studentId }}</text>
+					</view>
+					<view class="sub-info">{{ item.college }} - {{ item.major }} {{ item.className || '' }}</view>
+					<view class="time-info">报名时间: {{ formatTime(item.createTime) }}</view>
+				</view>
+				
+				<view class="action-area">
+					<text v-if="item.signStatus === 1" class="signed-text">已签到</text>
+					<button v-else class="sign-btn" @click="handleSignIn(item)">确认签到</button>
+				</view>
+			</view>
+			
+			<view class="loading-state">
+				<text v-if="isLoading">加载中...</text>
+				<text v-else-if="!hasMore">—— 到底啦 ——</text>
+			</view>
+		</view>
+		
+		<view class="empty-state" v-else-if="!isLoading">暂无学生报名记录</view>
+	</view>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { onLoad, onReachBottom, onPullDownRefresh } from '@dcloudio/uni-app'
+import { request } from '@/utils/request.js'
+
+const activityId = ref(null)
+const list = ref([])
+const keyword = ref('')
+const current = ref(1)
+const size = ref(15)
+const hasMore = ref(true)
+const isLoading = ref(false)
+
+onLoad((options) => {
+	if (options.id) {
+		activityId.value = options.id
+		fetchList(true)
+	} else {
+		uni.showToast({ title: '缺少活动ID', icon: 'none' })
+	}
+})
+
+onPullDownRefresh(() => { fetchList(true).finally(() => uni.stopPullDownRefresh()) })
+onReachBottom(() => { if (hasMore.value && !isLoading.value) { current.value++; fetchList(false); } })
+
+const handleSearch = () => { fetchList(true) }
+
+const fetchList = (isReset = false) => {
+	if (isReset) { current.value = 1; hasMore.value = true; }
+	if (!hasMore.value) return Promise.resolve()
+
+	isLoading.value = true
+	return request({
+		url: '/registration/activity-students',
+		method: 'GET',
+		data: { activityId: activityId.value, current: current.value, size: size.value, keyword: keyword.value }
+	}).then(res => {
+		const newRecords = res.data.records || []
+		list.value = isReset ? newRecords : [...list.value, ...newRecords]
+		if (list.value.length >= res.data.total) hasMore.value = false
+	}).finally(() => { isLoading.value = false })
+}
+
+// ✨ 核心签到逻辑
+const handleSignIn = (student) => {
+	uni.showModal({
+		title: '签到确认',
+		content: `确定为【${student.realName}】办理签到吗？`,
+		success: (res) => {
+			if (res.confirm) {
+				request({
+					// 适配后端 @RequestParam 的 POST 请求传参方式
+					url: `/registration/sign-in?registrationId=${student.registrationId}`,
+					method: 'POST'
+				}).then(() => {
+					uni.showToast({ title: '签到成功', icon: 'success' })
+					student.signStatus = 1 // 页面无刷新直接变状态，体验极佳
+				})
+			}
+		}
+	})
+}
+
+const formatTime = (time) => time ? time.replace('T', ' ').substring(0, 16) : ''
+</script>
+
+<style>
+page { background-color: #f5f6f8; }
+/* 搜索栏样式复用咱们之前修好的完美适配版 */
+.search-bar { position: fixed; top: var(--window-top); left: 0; width: 100%; box-sizing: border-box; height: 110rpx; background-color: #fff; display: flex; flex-direction: row; align-items: center; padding: 0 30rpx; z-index: 999; box-shadow: 0 2rpx 10rpx rgba(0,0,0,0.05); }
+.search-placeholder { height: 130rpx; width: 100%; } 
+.search-input-box { flex: 1; height: 72rpx; background-color: #f5f6f8; border-radius: 36rpx; display: flex; flex-direction: row; align-items: center; padding: 0 30rpx; margin-right: 20rpx; box-sizing: border-box; }
+.search-icon { font-size: 28rpx; color: #999; margin-right: 12rpx; }
+.search-input { flex: 1; height: 100%; font-size: 28rpx; background: transparent; }
+.search-btn { width: 90rpx; font-size: 30rpx; color: #007AFF; background: transparent; padding: 0; margin: 0; text-align: right; }
+.search-btn::after { border: none; }
+
+.list-container { padding: 24rpx; }
+.student-card { 
+	background: #fff; 
+	border-radius: 16rpx; 
+	padding: 24rpx; 
+	margin-bottom: 20rpx; 
+	display: flex; 
+	align-items: center; 
+	justify-content: space-between; 
+	box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06);
+	transition: all 0.3s ease;
+}
+
+.student-card:active {
+	transform: translateY(2rpx);
+	box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.04);
+}
+
+.info-area { flex: 1; margin-right: 24rpx; }
+.name-row { display: flex; align-items: center; margin-bottom: 12rpx; }
+.name { font-size: 32rpx; font-weight: 600; color: #1A1A1A; margin-right: 16rpx; }
+.student-id { font-size: 24rpx; color: #666; background: #F5F7FA; padding: 4rpx 12rpx; border-radius: 8rpx; }
+.sub-info { font-size: 24rpx; color: #4A4A4A; margin-bottom: 8rpx; line-height: 1.4; }
+.time-info { font-size: 22rpx; color: #999; }
+
+.action-area { width: 160rpx; text-align: right; }
+.sign-btn { 
+	background-color: #007AFF; 
+	color: white; 
+	font-size: 24rpx; 
+	padding: 0; 
+	margin: 0; 
+	height: 60rpx; 
+	line-height: 60rpx; 
+	border-radius: 30rpx; 
+	width: 100%;
+	font-weight: 500;
+	transition: all 0.3s ease;
+}
+
+.sign-btn::after { border: none; }
+
+.sign-btn:active {
+	transform: scale(0.95);
+}
+
+.signed-text { 
+	font-size: 28rpx; 
+	color: #4CD964; 
+	font-weight: 600; 
+	display: block; 
+	text-align: center;
+	background: #E8F5E8;
+	padding: 8rpx 0;
+	border-radius: 8rpx;
+}
+
+.loading-state { text-align: center; padding: 20rpx 0; color: #999; font-size: 24rpx; }
+
+.empty-state { 
+	text-align: center; 
+	padding: 120rpx 0; 
+	color: #999; 
+	font-size: 32rpx;
+}
+
+.empty-state::before { 
+	content: '👥'; 
+	font-size: 80rpx; 
+	display: block; 
+	margin-bottom: 24rpx;
+}
+</style>

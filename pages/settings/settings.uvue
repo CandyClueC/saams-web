@@ -1,0 +1,227 @@
+<template>
+	<view class="container">
+		<view class="section">
+			<view class="section-header">
+				<text>账户设置</text>
+			</view>
+			<view class="menu-list">
+				<view class="menu-item" @click="goToProfileEdit">
+					<view class="menu-icon">
+						<text>👤</text>
+					</view>
+					<text class="menu-text">个人信息</text>
+					<text class="menu-arrow">›</text>
+				</view>
+				<view class="menu-item" @click="handleChangePassword">
+					<view class="menu-icon">
+						<text>🔒</text>
+					</view>
+					<text class="menu-text">修改密码</text>
+					<text class="menu-arrow">›</text>
+				</view>
+				<view class="menu-item" @click="handleNotification">
+					<view class="menu-icon">
+						<text>🔔</text>
+					</view>
+					<text class="menu-text">通知设置</text>
+					<view class="switch-container">
+						<switch 
+							:checked="notificationEnabled"
+							@change="handleNotificationChange"
+							color="#007AFF"
+						/>
+					</view>
+				</view>
+			</view>
+		</view>
+
+		<view class="section">
+			<view class="section-header">
+				<text>应用设置</text>
+			</view>
+			<view class="menu-list">
+				<view class="menu-item" @click="handleClearCache">
+					<view class="menu-icon">
+						<text>🗑️</text>
+					</view>
+					<text class="menu-text">清理缓存</text>
+					<text class="menu-value">{{ cacheSize }}</text>
+				</view>
+				<view class="menu-item" @click="goToAbout">
+					<view class="menu-icon">
+						<text>ℹ️</text>
+					</view>
+					<text class="menu-text">关于我们</text>
+					<text class="menu-arrow">›</text>
+				</view>
+				<view class="menu-item" @click="goToHelp">
+					<view class="menu-icon">
+						<text>❓</text>
+					</view>
+					<text class="menu-text">帮助与反馈</text>
+					<text class="menu-arrow">›</text>
+				</view>
+			</view>
+		</view>
+
+		<view class="version-info">
+			<text>版本号: 1.0.0</text>
+		</view>
+	</view>
+</template>
+
+<script setup>
+import { onLoad, onReachBottom, onPullDownRefresh } from '@dcloudio/uni-app'
+import { ref } from 'vue'
+
+const notificationEnabled = ref(true)
+const cacheSize = ref('0 MB')
+
+onLoad(() => {
+	// 初始化缓存大小
+	calculateCacheSize()
+})
+
+const goToProfileEdit = () => {
+	uni.navigateTo({ url: '/pages/profile/edit' })
+}
+
+const handleChangePassword = () => {
+	uni.showModal({
+		title: '修改密码',
+		content: '该功能暂未开放',
+		showCancel: false
+	})
+}
+
+const handleNotificationChange = (e) => {
+	notificationEnabled.value = e.detail.value
+	// 保存设置到本地存储
+	uni.setStorageSync('notificationEnabled', e.detail.value)
+}
+
+const handleClearCache = () => {
+	uni.showModal({
+		title: '清理缓存',
+		content: '确定要清理应用缓存吗？',
+		confirmText: '确定',
+		cancelText: '取消',
+		success: (res) => {
+			if (res.confirm) {
+				// 清理缓存
+				uni.clearStorageSync()
+				cacheSize.value = '0 MB'
+				uni.showToast({ 
+					title: '缓存已清理', 
+					icon: 'success',
+					duration: 1500
+				})
+			}
+		}
+	})
+}
+
+const goToAbout = () => {
+	uni.showModal({
+		title: '关于我们',
+		content: 'SAAMS校园学术活动与成果管理平台\n\n版本: 1.0.0\n\n致力于为师生提供便捷的活动管理和成果申报服务',
+		showCancel: false
+	})
+}
+
+const goToHelp = () => {
+	uni.showModal({
+		title: '帮助与反馈',
+		content: '如有问题或建议，请联系我们:\n\n邮箱: support@saams.com\n电话: 400-123-4567',
+		showCancel: false
+	})
+}
+
+const calculateCacheSize = () => {
+	// 模拟计算缓存大小
+	cacheSize.value = '2.3 MB'
+}
+</script>
+
+<style>
+page { background-color: #F5F7FA; }
+
+.container {
+	padding-bottom: 40rpx;
+}
+
+.section {
+	margin-top: 32rpx;
+}
+
+.section-header {
+	padding: 0 32rpx 16rpx;
+	font-size: 28rpx;
+	font-weight: 600;
+	color: #1A1A1A;
+}
+
+.menu-list {
+	background-color: white;
+	margin: 0 24rpx;
+	border-radius: 16rpx;
+	box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06);
+}
+
+.menu-item {
+	display: flex;
+	align-items: center;
+	padding: 32rpx 24rpx;
+	border-bottom: 1rpx solid #F0F2F5;
+	transition: all 0.3s ease;
+}
+
+.menu-item:active {
+	background-color: #F5F7FA;
+}
+
+.menu-item:last-child {
+	border-bottom: none;
+}
+
+.menu-icon {
+	width: 56rpx;
+	height: 56rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #F5F7FA;
+	border-radius: 12rpx;
+	margin-right: 20rpx;
+	font-size: 32rpx;
+}
+
+.menu-text {
+	flex: 1;
+	font-size: 32rpx;
+	color: #4A4A4A;
+}
+
+.menu-arrow {
+	font-size: 32rpx;
+	color: #CCCCCC;
+	font-weight: bold;
+}
+
+.menu-value {
+	font-size: 28rpx;
+	color: #999999;
+	margin-right: 16rpx;
+}
+
+.switch-container {
+	margin-left: 16rpx;
+}
+
+.version-info {
+	text-align: center;
+	padding: 40rpx 0;
+	font-size: 24rpx;
+	color: #999999;
+}
+</style>

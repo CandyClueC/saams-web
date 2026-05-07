@@ -1,0 +1,257 @@
+<template>
+	<view class="container">
+		<view class="logo-box">
+			<text class="title">SAAMS</text>
+			<text class="subtitle">校园学术活动与成果管理平台</text>
+		</view>
+		
+		<view class="form-box">
+			<view class="input-group">
+				<text class="input-label">学号/工号</text>
+				<input 
+					class="input-field" 
+					v-model="form.studentId" 
+					placeholder="请输入学号/工号"
+					type="text"
+				/>
+			</view>
+			
+			<view class="input-group">
+				<text class="input-label">密码</text>
+				<input 
+					class="input-field" 
+					v-model="form.password" 
+					placeholder="请输入密码"
+					type="password"
+				/>
+			</view>
+			
+			<button class="btn-primary" @click="handleLogin">登 录</button>
+			
+			<view class="link-group">
+				<view class="link-text" @click="goToRegister">立即注册</view>
+				<view class="link-text">忘记密码？</view>
+			</view>
+		</view>
+		
+		<!-- <view class="btn-group">
+			<button class="btn-test" @click="handleMockLogin">测试通道(Mock登录)</button>
+		</view> -->
+	</view>
+</template>
+
+<script setup>
+import { reactive } from 'vue'
+import { request } from '@/utils/request.js'
+
+// 表单数据
+const form = reactive({
+	studentId: '',
+	password: ''
+})
+
+// 账号密码登录
+const handleLogin = () => {
+	if (!form.studentId.trim()) {
+		uni.showToast({ title: '请输入学号/工号', icon: 'none' });
+		return;
+	}
+	if (!form.password.trim()) {
+		uni.showToast({ title: '请输入密码', icon: 'none' });
+		return;
+	}
+	
+	uni.showLoading({ title: '登录中...' });
+	request({
+		url: '/user/login',
+		method: 'POST',
+		data: {
+			studentId: form.studentId.trim(),
+			password: form.password.trim()
+		}
+	}).then(res => {
+		// 将 Token 存入本地缓存
+		uni.setStorageSync('token', res.data.token);
+		// 保存用户信息
+		uni.setStorageSync('user', JSON.stringify(res.data.user));
+		uni.showToast({ title: '登录成功', icon: 'success' });
+		// 跳转回之前的页面或首页
+		redirectAfterLogin();
+	}).catch(err => {
+		uni.showToast({ title: err.message || '登录失败，请重试', icon: 'none' });
+	}).finally(() => {
+		uni.hideLoading();
+	})
+}
+
+// 跳转到注册页面
+const goToRegister = () => {
+	uni.navigateTo({ url: '/pages/login/register' });
+}
+
+// 开发测试登录
+const handleMockLogin = () => {
+	uni.showLoading({ title: '登录中...' });
+	// 传一个假的 openid 测试
+	request({
+		url: `/user/mockLogin?openid=test_mac_user_001`,
+		method: 'POST'
+	}).then(res => {
+		uni.setStorageSync('token', res.data.token);
+		uni.showToast({ title: '测试登录成功', icon: 'success' });
+		// 跳转回之前的页面或首页
+		redirectAfterLogin();
+	}).catch(err => {
+		uni.showToast({ title: '登录失败，请重试', icon: 'none' });
+	}).finally(() => {
+		uni.hideLoading();
+	})
+}
+
+// 登录成功后跳转
+const redirectAfterLogin = () => {
+	// 获取页面栈
+	// 否则跳转到首页
+	uni.switchTab({ url: '/pages/index/index' });
+}
+</script>
+
+<style>
+.container {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-height: 100vh;
+	background: linear-gradient(135deg, #007AFF 0%, #0056B3 100%);
+	padding: 40rpx;
+}
+
+.logo-box {
+	text-align: center;
+	margin-bottom: 80rpx;
+	animation: fadeIn 0.8s ease;
+}
+
+.title {
+	font-size: 64rpx;
+	font-weight: 700;
+	color: white;
+	display: block;
+	text-shadow: 0 2rpx 8rpx rgba(0,0,0,0.2);
+}
+
+.subtitle {
+	font-size: 32rpx;
+	color: rgba(255,255,255,0.9);
+	margin-top: 24rpx;
+	text-shadow: 0 1rpx 4rpx rgba(0,0,0,0.1);
+}
+
+.form-box {
+	width: 100%;
+	max-width: 600rpx;
+	background: white;
+	border-radius: 24rpx;
+	padding: 48rpx;
+	box-shadow: 0 8rpx 32rpx rgba(0,0,0,0.15);
+	animation: slideUp 0.8s ease 0.3s both;
+}
+
+.input-group {
+	margin-bottom: 32rpx;
+}
+
+.input-label {
+	font-size: 28rpx;
+	color: #333;
+	display: block;
+	margin-bottom: 16rpx;
+}
+
+.input-field {
+	width: 100%;
+	height: 80rpx;
+	background: #f5f5f5;
+	border-radius: 16rpx;
+	padding: 0 24rpx;
+	font-size: 30rpx;
+	box-sizing: border-box;
+}
+
+.btn-primary {
+	width: 100%;
+	background: linear-gradient(135deg, #007AFF 0%, #0056B3 100%);
+	color: white;
+	border-radius: 16rpx;
+	font-size: 32rpx;
+	font-weight: 600;
+	padding: 24rpx 0;
+	margin-top: 16rpx;
+	transition: all 0.3s ease;
+}
+
+.btn-primary:active {
+	transform: scale(0.98);
+	opacity: 0.9;
+}
+
+.link-group {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 32rpx;
+}
+
+.link-text {
+	font-size: 26rpx;
+	color: #007AFF;
+}
+
+.btn-group {
+	width: 100%;
+	max-width: 600rpx;
+	margin-top: 32rpx;
+}
+
+.btn-test {
+	width: 100%;
+	background-color: rgba(255,255,255,0.2);
+	color: white;
+	border-radius: 16rpx;
+	font-size: 28rpx;
+	padding: 20rpx 0;
+	transition: all 0.3s ease;
+}
+
+.btn-test:active {
+	background-color: rgba(255,255,255,0.3);
+	transform: scale(0.98);
+}
+
+.btn-primary::after,
+.btn-test::after {
+	border: none;
+}
+
+@keyframes fadeIn {
+	from {
+		opacity: 0;
+		transform: translateY(-20rpx);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes slideUp {
+	from {
+		opacity: 0;
+		transform: translateY(40rpx);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+</style>

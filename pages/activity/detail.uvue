@@ -1,0 +1,163 @@
+<template>
+	<view class="container" v-if="detail && detail.title">
+		<view class="header-section">
+			<view class="title">{{ detail.title }}</view>
+			<view class="status-tag" :class="'status-' + detail.status">{{ formatStatus(detail.status) }}</view>
+		</view>
+
+		<view class="info-list">
+			<view class="info-item">
+				<text class="label">活动类型</text>
+				<text class="value">{{ formatType(detail.activityType) }}</text>
+			</view>
+			<view class="info-item">
+				<text class="label">活动时间</text>
+				<text class="value">{{ formatTime(detail.startTime) }} 至 {{ formatTime(detail.endTime) }}</text>
+			</view>
+			<view class="info-item">
+				<text class="label">活动地点</text>
+				<text class="value">{{ detail.location }}</text>
+			</view>
+			<view class="info-item">
+				<text class="label">报名情况</text>
+				<text class="value highlight">已报名 {{ detail.currentNum }} 人 / 限额 {{ detail.limitNum === 0 ? '不限' : detail.limitNum + '人' }}</text>
+			</view>
+		</view>
+
+		<view class="desc-section">
+			<view class="section-title">活动描述</view>
+			<text class="content">{{ detail.description || '暂无详细描述' }}</text>
+		</view>
+
+		<view class="bottom-bar" v-if="userInfo.roleType === 0">
+			<button 
+				class="join-btn" 
+				:class="{ 'is-disabled': isRegistered || detail.status === 2 }" 
+				@click="handleJoin" 
+				:disabled="isRegistered || detail.status === 2">
+				{{ getButtonText() }}
+			</button>
+		</view>
+	</view>
+
+	<view class="empty-state" v-else>
+		<text>正在加载数据或活动不存在...</text>
+	</view>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { request } from '@/utils/request.js'
+
+const detail = ref({})
+const userInfo = ref({})
+const isRegistered = ref(false)
+
+onLoad((options) => {
+	if (!options.id) return uni.showToast({ title: '缺少活动ID', icon: 'none' })
+	
+	// 1. 初始化页面时，先获取当前登录人信息，用于权限控制
+	fetchUserInfo().then(() => {
+		// 2. 获取活动基本详情
+		fetchDetail(options.id)
+		
+		// 3. 如果当前登录的是学生，额外查一下他有没有报名这个活动
+		if (userInfo.value.roleType === 0) {
+			checkRegistrationStatus(options.id)
+		}
+	})
+})
+
+const fetchUserInfo = () => {
+	return request({ url: '/user/me', method: 'GET' }).then(res => {
+		userInfo.value = res.data
+	})
+}
+
+const fetchDetail = (id) => {
+	request({ 
+	    url: '/activity/detail', 
+	    method: 'GET',
+	    data: { id: id } 
+	}).then(res => {
+		detail.value = res.data || res
+	})
+}
+
+const checkRegistrationStatus = (id) => {
+	request({
+		url: '/registration/check',
+		method: 'GET',
+		data: { activityId: id }
+	}).then(res => {
+		isRegistered.value = res.data // 后端返回 true 或 false
+	})
+}
+
+// 动态计算按钮上应该显示的文字
+const getButtonText = () => {
+	if (detail.value.status === 2) return '活动已结束'
+	if (isRegistered.value) return '您已报名'
+	return '立即报名'
+}
+
+const handleJoin = () => {
+	// 极限防御：防止按钮置灰时依然被强制点击
+	if (isRegistered.value || detail.value.status === 2) return;
+
+	uni.showModal({
+		title: '报名确认',
+		content: `确定要报名参加【${detail.value.title}】吗？`,
+		success: (res) => {
+			if (res.confirm) {
+				request({
+					url: '/registration/join',
+					method: 'POST',
+					data: { activityId: detail.value.id }
+				}).then(() => {
+					uni.showToast({ title: '报名成功！', icon: 'success' })
+					// 报名成功后：1. 刷新人数 2. 把按钮变成已报名状态
+					fetchDetail(detail.value.id)
+					isRegistered.value = true 
+				})
+			}
+		}
+	})
+}
+
+const formatType = (t) => ['','讲座','科研','竞赛'][t] || '活动'
+const formatStatus = (s) => ['未开始','进行中','已结束'][s]
+const formatTime = (time) => time ? time.replace('T', ' ').substring(0, 16) : ''
+</script>
+
+<style>
+/* ... 原有的大部分样式保持不变 ... */
+.container { padding-bottom: 120rpx; }
+.header-section { padding: 40rpx; background: #fff; border-bottom: 20rpx solid #f8f9fb; }
+.title { font-size: 44rpx; font-weight: bold; color: #333; margin-bottom: 20rpx; }
+.status-tag { display: inline-block; padding: 6rpx 20rpx; border-radius: 30rpx; font-size: 24rpx; color: #fff; }
+.status-0 { background: #4cd964; }
+.status-1 { background: #007AFF; }
+.status-2 { background: #999; }
+
+.info-list { background: #fff; padding: 0 40rpx; }
+.info-item { display: flex; padding: 30rpx 0; border-bottom: 1rpx solid #eee; font-size: 30rpx; }
+.label { color: #999; width: 160rpx; }
+.value { color: #333; flex: 1; }
+.highlight { color: #ff9800; font-weight: bold; }
+
+.desc-section { padding: 40rpx; background: #fff; margin-top: 20rpx; }
+.section-title { font-size: 32rpx; font-weight: bold; margin-bottom: 20rpx; color: #333; }
+.content { font-size: 28rpx; color: #666; line-height: 1.6; }
+
+.bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; padding: 20rpx 40rpx; box-shadow: 0 -2rpx 10rpx rgba(0,0,0,0.05); }
+
+/* 🌟 优化后的按钮样式 */
+.join-btn { background: #007AFF; color: #fff; border-radius: 50rpx; font-size: 32rpx; }
+.join-btn::after { border: none; }
+/* 按钮被禁用时的样式（灰色） */
+.is-disabled { background: #cccccc !important; color: #ffffff !important; opacity: 1; }
+
+.empty-state { text-align: center; margin-top: 300rpx; color: #999; font-size: 30rpx; }
+</style>
